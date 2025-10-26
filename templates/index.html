@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+    <meta charset="utf-8">
+    <title>Tēriņu uzskaite</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7fb; margin: 16px; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        h1 { text-align: center; color: #333; }
+        form input, form button, select { padding: 8px; margin: 6px 4px; border-radius: 6px; border: 1px solid #ccc; }
+        .grid { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; }
+        .actions button { margin-right: 6px; }
+        .small { font-size: 0.9rem; color: #666; }
+        .topline { display:flex; gap:8px; align-items:center; justify-content: space-between; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="topline">
+        <h1>Tēriņu uzskaite</h1>
+        <div>
+            <form method="GET" style="display:inline;">
+                <input type="text" name="search" placeholder="Meklēt..." value="{{ search }}">
+                <button type="submit">🔎</button>
+            </form>
+            <a href="{{ url_for('export_csv') }}"><button>📥 Eksportēt CSV</button></a>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div>
+            <div style="margin-bottom:12px;">
+                <form method="GET">
+                    <label>Filtrēt pēc kategorijas:</label>
+                    <select name="category" onchange="this.form.submit()">
+                        <option value="">— Viss —</option>
+                        {% for c in categories %}
+                            <option value="{{ c }}" {% if q_category==c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+            <h3>Visi tēriņi <span class="small">({{ expenses|length }})</span></h3>
+            {% if expenses %}
+            <table>
+                <thead>
+                    <tr><th>Datums</th><th>Nosaukums</th><th>Summa (€)</th><th>Kategorija</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {% for e in expenses %}
+                    <tr>
+                        <td class="small">{{ e['created_at'][:19].replace('T',' ') if e['created_at'] else '' }}</td>
+                        <td>{{ e['name'] }}</td>
+                        <td>{{ "%.2f"|format(e['amount']) }}</td>
+                        <td>{{ e['category'] }}</td>
+                        <td class="actions">
+                            <a href="{{ url_for('edit', expense_id=e['id']) }}"><button>✏️ Edit</button></a>
+                            <form method="POST" action="{{ url_for('delete', expense_id=e['id']) }}" style="display:inline;" onsubmit="return confirm('Dzēst ierakstu?');">
+                                <button type="submit">🗑️ Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p>Nav ierakstu.</p>
+            {% endif %}
+
+            <div style="margin-top:12px; font-weight:bold;">💰 Kopā: {{ "%.2f"|format(total) }} €</div>
+        </div>
+
+        <div>
+            <h3>Pievienot tēriņu</h3>
+            <form method="POST" action="{{ url_for('add') }}">
+                <input type="text" name="name" placeholder="Nosaukums (piem., Kafija)" required><br>
+                <input type="number" step="0.01" name="amount" placeholder="Summa (€)"><br>
+                <input type="text" name="category" placeholder="Kategorija (piem., Ēdiens)"><br>
+                <input type="text" name="description" placeholder="Apraksts (neobligāti)"><br>
+                <button type="submit">💾 Pievienot</button>
+            </form>
+
+            <h3 style="margin-top:18px;">Tēriņi pēc kategorijām</h3>
+            <canvas id="chart" width="320" height="240"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+async function loadChart(){
+    const res = await fetch('{{ url_for("chart_data") }}');
+    const json = await res.json();
+    const ctx = document.getElementById('chart').getContext('2d');
+    if(window.myChart) window.myChart.destroy();
+    window.myChart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: json.labels,
+            datasets: [{
+                data: json.data
+            }]
+        },
+        options: { responsive: true }
+    });
+}
+loadChart();
+</script>
+</body>
+</html>
